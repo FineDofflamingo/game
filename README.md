@@ -1,6 +1,8 @@
 # Emoji showdown
 
-A live two-player emoji riddle duel. Each of you plays on your own phone.
+A live two-player emoji riddle duel. Each player uses their own phone. No accounts, no logins.
+
+**Play:** https://finedofflamingo.github.io/game/
 
 - One emoji clue at a time: a movie or a book
 - 15 seconds to type your guess
@@ -8,19 +10,24 @@ A live two-player emoji riddle duel. Each of you plays on your own phone.
 - 20 riddles in random order, plus a tiebreaker if it's a draw
 - The loser plans and pays for the next date
 
-## How it runs
+## How to play
 
-`index.html` is a single page hosted as a Claude artifact. It uses the artifact's
-shared database (`claude.use("db")`) and user identity (`claude.use("user")`) to
-keep both phones in sync, so it **only works when opened from its claude.ai link**.
-Opened as a plain file in a browser, it shows "Sign in to play".
+1. Player 1 opens the site, types a name and taps **Create a game**. They get a 4-letter room code and a link.
+2. Player 1 sends the link to Player 2, who opens it, types a name and joins.
+3. Player 1 taps **Start the showdown**.
 
-Database layout:
+## How it works
 
-| Path | What it holds | Who writes it |
-|---|---|---|
-| `game/state` | round id, phase, seated players, question order, current question, flips/skips | either player |
-| `players/<id>` | name, lobby round, answers keyed by `<round>_<step>` | only that player |
+It's a single static page (`index.html`), hosted on GitHub Pages. The two phones connect
+directly to each other with [PeerJS](https://peerjs.com/) (WebRTC), using PeerJS's free
+public server only to find each other.
+
+- The creator's phone is the **host**: it keeps the real game state and sends a copy to the guest after every change.
+- The guest only sends actions (join, answer, next, flip a verdict, skip).
+- The host saves the game in its browser, so if the host reloads, the room reopens with the same code.
+
+Some strict office Wi-Fi networks block direct phone-to-phone connections. If the phones
+can't connect, switch one or both to mobile data.
 
 ## Editing the riddles
 

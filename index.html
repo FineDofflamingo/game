@@ -4,19 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Emoji showdown</title>
-<meta name="claude:search" content="A live two-player emoji riddle duel played on two phones. Each round shows one emoji clue for a movie or a book, both players type a guess within 15 seconds, then the answer and both guesses are revealed with right or wrong marks and a running score. Bright pink game-show style, like a quiz duel or guess-the-movie-from-emojis game.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffd3df,#1f0a18);--ink:light-dark(#2b0b1f,#ffe4ee);--card:light-dark(#fff,#341328);--hot:#ff2e63;--soft:light-dark(#ffb3c7,#5a2045);--ok:light-dark(#1f9d55,#4ade80);--bad:light-dark(#d62839,#ff6b7a);--sun:#ffc93c}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light dark;--bg:light-dark(#ffd3df,#1f0a18);--ink:light-dark(#2b0b1f,#ffe4ee);--card:light-dark(#fff,#341328);--hot:#ff2e63;--soft:light-dark(#ffb3c7,#5a2045);--ok:light-dark(#1f9d55,#4ade80);--bad:light-dark(#d62839,#ff6b7a)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
 main{max-width:560px;margin:0 auto;padding:0 16px 40px}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;border:0;border-radius:14px;min-height:48px;padding:0 20px;font-weight:700}
 button:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
-button:disabled{opacity:.5;cursor:default}
 .sb{background:var(--hot);color:#fff;border-radius:0 0 24px 24px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;text-align:center;margin-bottom:18px}
 .sb .nm{font:600 17px Fredoka,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sb b{display:block;font:600 40px/1 Fredoka,sans-serif}
@@ -31,10 +28,10 @@ button:disabled{opacity:.5;cursor:default}
 .tl i{display:block;height:100%;background:var(--hot);width:100%;transition:width .2s linear}
 .tl.low i{background:var(--bad)}
 .secs{font:600 22px Fredoka,sans-serif;margin-bottom:12px}
-input.g,input.nm{width:100%;font-size:18px;min-height:52px;border-radius:14px;border:2px solid var(--soft);background:transparent;padding:0 14px;text-align:center}
+input.f{width:100%;font-size:18px;min-height:52px;border-radius:14px;border:2px solid var(--soft);background:transparent;padding:0 14px;text-align:center;margin-top:8px}
 .go{background:var(--hot);color:#fff;width:100%;margin-top:10px;font-size:18px}
-.alt{background:var(--soft);margin-top:10px}
-.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.alt{background:var(--soft);margin-top:10px;width:100%}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 140px}
 .ans{font:600 24px/1.2 Fredoka,sans-serif;margin:4px 0 14px}
 .ans small{display:block;font:14px Nunito,sans-serif;opacity:.65}
 .pg{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;text-align:start;border-radius:14px;padding:10px 12px;margin-top:8px;border:2px solid var(--soft)}
@@ -45,8 +42,9 @@ input.g,input.nm{width:100%;font-size:18px;min-height:52px;border-radius:14px;bo
 .v.ok{color:var(--ok)}.v.bad{color:var(--bad)}
 .muted{opacity:.7;font-size:14px;margin:10px 0 0}
 .big{font:600 clamp(26px,7vw,36px)/1.15 Fredoka,sans-serif;margin:6px 0}
-.lob{list-style:none;padding:0;margin:14px 0;display:grid;gap:8px}
-.lob li{background:var(--soft);border-radius:12px;padding:10px;font-weight:700}
+.code{font:600 56px/1 Fredoka,sans-serif;letter-spacing:10px;color:var(--hot);margin:8px 0}
+.or{margin:18px 0 4px;opacity:.6;font-size:14px}
+#net{text-align:center;font-size:14px;margin:12px 0 0;opacity:.75}
 .dots::after{content:"";animation:d 1.2s steps(4) infinite}
 @keyframes d{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
 @media (prefers-reduced-motion:reduce){.card.pop,.dots::after{animation:none}.tl i{transition:none}}
@@ -55,14 +53,15 @@ input.g,input.nm{width:100%;font-size:18px;min-height:52px;border-radius:14px;bo
 <body>
 <div class="sb title" id="sb">Emoji showdown</div>
 <main>
-<div class="card" id="app"><p class="dots">Connecting to the game</p></div>
-<p class="muted" id="err" role="alert"></p>
+<div class="card" id="app"><p class="dots">Loading</p></div>
+<p id="net" role="status"></p>
 </main>
 
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 {
 // ---------- Riddles ----------
-// Answers are base64-encoded so nobody sees them by accident. "|" separates accepted answers.
+// Answers are base64-encoded so nobody reads them by accident. "|" separates accepted answers.
 const Q=[
  {e:"🦁👑🐗🐒",a:"VGhlIExpb24gS2luZw=="},
  {e:"🧙‍♂️💍🌋🦶",a:"VGhlIExvcmQgb2YgdGhlIFJpbmdzfExvcmQgb2YgdGhlIFJpbmdzfExPVFJ8RmVsbG93c2hpcCBvZiB0aGUgUmluZ3xSZXR1cm4gb2YgdGhlIEtpbmc="},
@@ -86,144 +85,179 @@ const Q=[
  {e:"👀📺🚨🐀",a:"MTk4NHxOaW5ldGVlbiBFaWdodHktRm91cg=="},
  {e:"🍫🏭🎫👦",a:"Q2hhcmxpZSBhbmQgdGhlIENob2NvbGF0ZSBGYWN0b3J5fENoYXJsaWV8V2lsbHkgV29ua2F8V29ua2E="} // tiebreaker
 ];
-const MAIN=20,TIE=20,SECS=15,NEXT_IN=6,SKIP_AFTER=25;
+const MAIN=20,TIE=20,SECS=15,NEXT_IN=6,SKIP_AFTER=25,PREFIX="emojishowdown-";
 
 const dec=s=>decodeURIComponent(escape(atob(s)));
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 // Lowercase, strip accents/punctuation and little words, so "the lion king!" = "Lion King".
 const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/&/g," and ").replace(/[^a-z0-9 ]/g," ").replace(/\b(the|a|an|le)\b/g," ").replace(/\s+/g," ").trim();
-const isRight=(guess,q)=>{const g=norm(guess);if(!g)return false;return dec(q.a).split("|").some(x=>{const k=norm(x);return g===k||(k.length>=4&&g.includes(k))})};
+const isRight=(guess,q)=>{const g=norm(guess||"");if(!g)return false;return dec(q.a).split("|").some(x=>{const k=norm(x);return g===k||(k.length>=4&&g.includes(k))})};
 const $=id=>document.getElementById(id);
-const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const shuffle=()=>{const a=[...Array(MAIN).keys()];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const newCode=()=>Array.from({length:4},()=>"ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.floor(Math.random()*24)]).join("");
+const store={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 
-// ---------- Shared state ----------
-// game/state: {round, phase:"lobby"|"play"|"done", seats:[id,id], order:[...], q, flip:{}, skip:{}}
-// players/<id>: {name, lobby, joined, ans:{"<round>_<step>":{g}}}  (each player writes only their own)
-let db=null,me=null,S=null,P={},loadedS=false,screen="",shown="";
-const T={start:{},wait:{},rev:{},adv:{},auto:{}}; // local timers per question
-let busy=false;
+// ---------- How the two phones talk ----------
+// The person who creates the game is the "host" (player 0). The host's phone keeps the
+// real game state and sends a copy to the guest (player 1) after every change.
+// The guest only sends actions ("I answered X", "next please"). PeerJS links the phones directly.
+const url=new URLSearchParams(location.search);
+let isHost=false,code=null,peer=null,conn=null,me=0,st=null,mode="home",shown="",screen="";
+const T={start:{},wait:{},rev:{},adv:{},auto:{}};
 
-const k=step=>S.round+"_"+step;
-const qOf=step=>Q[step>=MAIN?TIE:S.order[step]];
-const myGuess=(uid,step)=>P[uid]?.ans?.[k(step)];
-const done=(uid,step)=>!!myGuess(uid,step)||!!S.skip?.[k(step)];
-const both=step=>S.seats.every(u=>done(u,step));
-const guess=(uid,step)=>myGuess(uid,step)?.g||"";
-const right=(uid,step)=>{const f=S.flip?.[k(step)+"_"+uid];return typeof f==="boolean"?f:isRight(guess(uid,step),qOf(step))};
-const revealedTo=()=>S.phase==="done"?TIE:(both(S.q)?S.q:S.q-1);
-const score=uid=>{let t=0;const r=revealedTo();for(let s=0;s<MAIN&&s<=r;s++)if(right(uid,s))t++;return t};
-const nameOf=uid=>P[uid]?.name||"Player";
-const seated=()=>!!S?.seats?.includes(me);
-const lobbyList=()=>Object.entries(P).filter(([,p])=>p.lobby===S.round).sort((a,b)=>a[1].joined-b[1].joined).map(([id])=>id);
+const fresh=name=>({phase:"lobby",names:[name,null],order:[],q:0,ans:{},flip:{},skip:{},round:0});
+const k=s=>st.round+"_"+s;
+const qOf=s=>Q[s>=MAIN?TIE:st.order[s]];
+const got=(i,s)=>st.ans[s]?.[i]!=null||!!st.skip[s+"_"+i];
+const both=s=>got(0,s)&&got(1,s);
+const guess=(i,s)=>st.ans[s]?.[i]||"";
+const right=(i,s)=>{const f=st.flip[s+"_"+i];return typeof f==="boolean"?f:isRight(guess(i,s),qOf(s))};
+const revealedTo=()=>st.phase==="done"?TIE:(both(st.q)?st.q:st.q-1);
+const score=i=>{let t=0;const r=revealedTo();for(let s=0;s<MAIN&&s<=r;s++)if(right(i,s))t++;return t};
+const nameOf=i=>st.names[i]||(i?"Guest":"Host");
 
-function showErr(e){
-  const c=e?.code;
-  $("err").textContent=c==="invalid_argument"?"You can watch but not play. The owner needs to share this page with you as an Editor.":"Something went wrong saving that. Try again.";
+// Host only: change the state in response to an action from either player.
+function apply(a,from){
+  const s=a.step;
+  if(a.t==="join")st.names[1]=String(a.name||"Guest").slice(0,24);
+  else if(a.t==="start"&&st.names[1]&&st.phase!=="play"){Object.assign(st,{phase:"play",order:shuffle(),q:0,ans:{},flip:{},skip:{},round:st.round+1})}
+  else if(a.t==="answer"&&st.phase==="play"&&s===st.q&&!got(from,s)){(st.ans[s]??=[null,null])[from]=String(a.g||"").slice(0,80)}
+  else if(a.t==="skip"&&st.phase==="play"&&s===st.q)st.skip[s+"_"+(1-from)]=true;
+  else if(a.t==="flip"&&st.phase!=="lobby")st.flip[s+"_"+a.who]=!right(a.who,s);
+  else if(a.t==="next"&&st.phase==="play"&&s===st.q&&both(s)){
+    if(s<MAIN-1)st.q=s+1;
+    else if(s===MAIN-1&&score(0)===score(1))st.q=TIE;
+    else st.phase="done";
+  }
+  else if(a.t==="lobby"){st.phase="lobby"}
+  else return;
+  store.set("emoji-host",{code,st});
+  if(conn?.open)conn.send({t:"state",st});
+  render();
 }
-const write=(path,fn,data)=>db.doc(path)[fn](data).then(()=>$("err").textContent="").catch(e=>{showErr(e);throw e});
+// Every button goes through here: the host applies it, the guest sends it to the host.
+function act(a){if(isHost)apply(a,0);else if(conn?.open)conn.send(a);else net("Not connected yet. Hang on…")}
+const net=t=>{$("net").textContent=t};
 
-// ---------- Actions ----------
-const createGame=()=>write("game/state","set",{round:newId(),phase:"lobby"});
-function join(){
-  const name=$("nm").value.trim().slice(0,24)||"Player";
-  try{localStorage.setItem("emoji-name",name)}catch{}
-  write("players/"+me,"set",{name,lobby:S.round,joined:Date.now(),ans:{}});
+function host(name,reuse){
+  isHost=true;me=0;mode="game";
+  const saved=store.get("emoji-host");
+  code=reuse||newCode();
+  st=(saved&&saved.code===code)?saved.st:fresh(name);
+  history.replaceState(null,"","?host="+code);
+  store.set("emoji-host",{code,st});
+  peer=new Peer(PREFIX+code);
+  peer.on("open",()=>net("Room open. Waiting for your opponent."));
+  peer.on("connection",c=>{
+    conn?.close();conn=c;
+    c.on("open",()=>{net("Connected ✓");c.send({t:"state",st})});
+    c.on("data",d=>apply(d,1));
+    c.on("close",()=>{if(conn===c)net("Opponent disconnected. They can reopen the link to rejoin.")});
+  });
+  peer.on("error",e=>{
+    // After a reload the old room name can take a few seconds to free up: retry.
+    if(e.type==="unavailable-id"){net("Reopening the room…");peer.destroy();setTimeout(()=>host(name,code),3000)}
+    else net("Connection problem ("+e.type+"). Try reloading.");
+  });
+  peer.on("disconnected",()=>{try{peer.reconnect()}catch{}});
+  render();
 }
-function start(){const L=lobbyList();write("game/state","set",{round:S.round,phase:"play",seats:L.slice(0,2),order:shuffle(),q:0,flip:{},skip:{}})}
-const rematch=()=>write("game/state","set",{round:newId(),phase:"play",seats:S.seats,order:shuffle(),q:0,flip:{},skip:{}});
-const lobby=()=>write("game/state","set",{round:newId(),phase:"lobby"});
-function submit(){
-  if(busy||!seated()||done(me,S.q))return;busy=true;
-  const g=($("g")?.value||"").trim().slice(0,80);
-  write("players/"+me,"update",{ans:{[k(S.q)]:{g}}}).catch(()=>{}).finally(()=>busy=false);
+
+function join(c,name){
+  isHost=false;me=1;mode="game";code=c.toUpperCase();
+  store.set("emoji-name",name);
+  history.replaceState(null,"","?join="+code);
+  peer=new Peer();
+  const connect=()=>{
+    net("Connecting to room "+code+"…");
+    const c2=peer.connect(PREFIX+code,{reliable:true});
+    c2.on("open",()=>{conn=c2;net("Connected ✓");c2.send({t:"join",name})});
+    c2.on("data",d=>{if(d?.t==="state"){st=d.st;render()}});
+    c2.on("close",()=>{if(conn===c2){conn=null;net("Lost the connection. Retrying…");setTimeout(connect,3000)}});
+  };
+  peer.on("open",connect);
+  peer.on("error",e=>{
+    if(e.type==="peer-unavailable"){net("Can't find room "+code+". Is the other phone's game open? Retrying…");setTimeout(connect,4000)}
+    else net("Connection problem ("+e.type+"). Try reloading.");
+  });
+  render();
 }
-// Move to the next question. Both phones may call this; they write the same value, so it's safe.
-function advance(){
-  const step=S.q,id=k(step);if(T.adv[id]||S.phase!=="play")return;T.adv[id]=1;
-  const [a,b]=S.seats;let upd;
-  if(step<MAIN-1)upd={q:step+1};
-  else if(step===MAIN-1&&score(a)===score(b))upd={q:TIE};
-  else upd={phase:"done"};
-  write("game/state","update",upd).catch(()=>{T.adv[id]=0});
-}
-const flip=(uid,step)=>write("game/state","update",{flip:{[k(step)+"_"+uid]:!right(uid,step)}});
-const skipOpp=()=>write("game/state","update",{skip:{[k(S.q)]:true}});
 
 // ---------- Drawing ----------
 function scoreboard(){
   const sb=$("sb");
-  if(!S||S.phase==="lobby"||!S.seats){sb.className="sb title";sb.textContent="Emoji showdown";return}
-  const [a,b]=S.seats,label=S.phase==="done"?"Final":S.q>=MAIN?"Tiebreak":`${S.q+1} / ${MAIN}`;
+  if(!st||st.phase==="lobby"){sb.className="sb title";sb.textContent="Emoji showdown";return}
+  const label=st.phase==="done"?"Final":st.q>=MAIN?"Tiebreak":`${st.q+1} / ${MAIN}`;
   sb.className="sb";
-  sb.innerHTML=`<div><div class="nm">${esc(nameOf(a))}</div><b>${score(a)}</b></div><div class="mid">${label}</div><div><div class="nm">${esc(nameOf(b))}</div><b>${score(b)}</b></div>`;
+  sb.innerHTML=`<div><div class="nm">${esc(nameOf(0))}</div><b>${score(0)}</b></div><div class="mid">${label}</div><div><div class="nm">${esc(nameOf(1))}</div><b>${score(1)}</b></div>`;
 }
-
 function which(){
-  if(!db)return "nodb";
-  if(!S)return loadedS?"create":"load";
-  if(S.phase==="lobby")return "lobby";
-  if(S.phase==="done")return "done";
-  if(both(S.q))return "reveal";
-  return seated()&&!done(me,S.q)?"ask":"wait";
+  if(mode==="home")return url.get("join")?"joinform":"home";
+  if(!st)return "connecting";
+  if(st.phase==="lobby")return "lobby";
+  if(st.phase==="done")return "done";
+  if(both(st.q))return "reveal";
+  return got(me,st.q)?"wait":"ask";
 }
-
 function render(){
-  scoreboard();
+  if(st)scoreboard();
   screen=which();
-  // Rebuild the card only when the screen really changes, so typing isn't interrupted.
-  const sig=screen+"|"+(S?.round||"")+"|"+(S?.q??"")+(screen==="lobby"?"|"+lobbyList().map(nameOf).join(",")+"|"+lobbyList().includes(me):"")+(screen==="reveal"||screen==="done"?"|"+JSON.stringify(S.flip||{}):"");
+  // Only rebuild the card when the screen changes, so typing isn't interrupted.
+  const sig=[screen,st?.round,st?.q,st?.names?.join(),screen==="reveal"||screen==="done"?JSON.stringify(st.flip):""].join("|");
   if(sig===shown)return;
-  const nm=$("nm"),keep=nm&&{v:nm.value,f:document.activeElement===nm};
-  shown=sig;const app=$("app");app.classList.remove("pop");void app.offsetWidth;app.classList.add("pop");
+  shown=sig;
+  const app=$("app");app.classList.remove("pop");void app.offsetWidth;app.classList.add("pop");
   app.innerHTML=VIEWS[screen]();
-  if(keep&&$("nm")){$("nm").value=keep.v;if(keep.f)$("nm").focus()}
-  if(screen==="ask"){T.start[k(S.q)]??=Date.now();$("g").focus({preventScroll:true})}
+  if(screen==="ask"){T.start[k(st.q)]??=Date.now();$("g").focus({preventScroll:true})}
   tick();
 }
+const stepLabel=s=>s>=MAIN?"Tiebreaker: winner takes all":`Riddle ${s+1} of ${MAIN}`;
+const savedName=()=>esc(store.get("emoji-name")||"");
+const link=()=>location.origin+location.pathname+"?join="+code;
 
 const VIEWS={
-  nodb:()=>`<p class="big">Sign in to play</p><p class="muted">This game needs a signed-in claude.ai account so both phones can see the same board.</p>`,
-  load:()=>`<p class="dots">Connecting to the game</p>`,
-  create:()=>`<p class="big">Emoji showdown</p><p>One emoji riddle at a time. 15 seconds to guess the movie or book. Loser plans and pays for the next date.</p><button class="go" id="create">Set up a game</button>`,
-  lobby:()=>{
-    const L=lobbyList(),inL=L.includes(me);
-    let saved="";try{saved=localStorage.getItem("emoji-name")||""}catch{}
-    return `<p class="big">Who's playing?</p>
-      <ul class="lob">${L.length?L.map(u=>`<li>${esc(nameOf(u))}${u===me?" (you)":""}</li>`).join(""):"<li>Nobody yet</li>"}</ul>
-      ${inL?"":`<input class="nm" id="nm" maxlength="24" placeholder="Your name" value="${esc(saved)}" aria-label="Your name"><button class="go" id="join">Join</button>`}
-      ${L.length>=2&&L.slice(0,2).includes(me)?`<button class="go" id="start">Start the showdown</button>`:`<p class="muted">${L.length<2?"Waiting for a second player. Send them this page.":"Two players are in."}</p>`}`;
-  },
-  ask:()=>{const s=S.q;return `<div class="step">${s>=MAIN?"Tiebreaker: winner takes all":`Riddle ${s+1} of ${MAIN}`}</div>
-      <div class="emo">${qOf(s).e}</div>
-      <div class="tl" id="tl"><i id="tbar"></i></div><div class="secs" id="secs">${SECS}</div>
-      <input class="g" id="g" maxlength="80" autocomplete="off" autocapitalize="words" placeholder="Movie or book?" aria-label="Your guess" enterkeyhint="send">
-      <button class="go" id="send">Lock it in</button>`},
-  wait:()=>{const s=S.q,opp=S.seats.find(u=>u!==me);return `<div class="step">${s>=MAIN?"Tiebreaker":`Riddle ${s+1} of ${MAIN}`}</div>
-      <div class="emo">${qOf(s).e}</div>
-      ${seated()?`<p class="big">Locked in ✓</p><p class="dots">Waiting for ${esc(nameOf(opp))}</p><button class="alt" id="skip" hidden>${esc(nameOf(opp))} isn't answering, move on</button>`:`<p class="dots">Players are guessing</p>`}`},
-  reveal:()=>{const s=S.q;return `<div class="step">${s>=MAIN?"Tiebreaker":`Riddle ${s+1} of ${MAIN}`}</div>
-      <div class="emo">${qOf(s).e}</div>
-      <div class="ans"><small>The answer</small>${esc(dec(qOf(s).a).split("|")[0])}</div>
-      ${S.seats.map(u=>{const r=right(u,s),g=guess(u,s);return `<div class="pg ${r?"ok":"bad"}"><div><span>${esc(nameOf(u))}</span>${g?`<q>${esc(g)}</q>`:"<em>No answer</em>"}</div>${seated()?`<button class="v ${r?"ok":"bad"}" data-flip="${esc(u)}" title="Tap to flip if it was judged unfairly">${r?"✓ Right":"✗ Wrong"}</button>`:`<span class="v ${r?"ok":"bad"}">${r?"✓":"✗"}</span>`}</div>`}).join("")}
-      <p class="muted">Typo marked wrong? Tap the verdict to flip it.</p>
-      ${seated()?`<button class="go" id="next">Next <span id="nx"></span></button>`:""}`},
+  home:()=>`<p class="big">Emoji showdown</p><p>One emoji at a time. 15 seconds to guess the movie or book. Loser plans and pays for the next date.</p>
+    <input class="f" id="nm" maxlength="24" placeholder="Your name" value="${savedName()}" aria-label="Your name">
+    <button class="go" id="create">Create a game</button>
+    <p class="or">Got a code from your opponent?</p>
+    <input class="f" id="cd" maxlength="4" placeholder="Room code" autocapitalize="characters" aria-label="Room code">
+    <button class="alt" id="joinbtn">Join game</button>`,
+  joinform:()=>`<p class="big">You've been challenged 😏</p><p>Room <b>${esc(url.get("join").toUpperCase())}</b>. Type your name and jump in.</p>
+    <input class="f" id="nm" maxlength="24" placeholder="Your name" value="${savedName()}" aria-label="Your name">
+    <button class="go" id="joinlink">Join the showdown</button>`,
+  connecting:()=>`<p class="dots">Connecting</p>`,
+  lobby:()=>isHost
+    ?(st.names[1]
+      ?`<p class="big">${esc(nameOf(1))} is in!</p><p>Ready when you are.</p><button class="go" id="start">Start the showdown</button>`
+      :`<p>Your room code</p><div class="code">${code}</div><p>Send her this link:</p><p class="muted" style="overflow-wrap:anywhere">${esc(link())}</p><button class="go" id="copy">Copy link</button><p class="dots muted">Waiting for her to join</p>`)
+    :`<p class="big">You're in, ${esc(nameOf(1))}!</p><p class="dots">Waiting for ${esc(nameOf(0))} to start</p>`,
+  ask:()=>`<div class="step">${stepLabel(st.q)}</div><div class="emo">${qOf(st.q).e}</div>
+    <div class="tl" id="tl"><i id="tbar"></i></div><div class="secs" id="secs">${SECS}</div>
+    <input class="f" id="g" maxlength="80" autocomplete="off" autocapitalize="words" placeholder="Movie or book?" aria-label="Your guess" enterkeyhint="send">
+    <button class="go" id="send">Lock it in</button>`,
+  wait:()=>`<div class="step">${stepLabel(st.q)}</div><div class="emo">${qOf(st.q).e}</div>
+    <p class="big">Locked in ✓</p><p class="dots">Waiting for ${esc(nameOf(1-me))}</p>
+    <button class="alt" id="skip" hidden>${esc(nameOf(1-me))} isn't answering. Move on</button>`,
+  reveal:()=>{const s=st.q;return `<div class="step">${stepLabel(s)}</div><div class="emo">${qOf(s).e}</div>
+    <div class="ans"><small>The answer</small>${esc(dec(qOf(s).a).split("|")[0])}</div>
+    ${[0,1].map(i=>{const r=right(i,s),g=guess(i,s);return `<div class="pg ${r?"ok":"bad"}"><div><span>${esc(nameOf(i))}</span>${g?`<q>${esc(g)}</q>`:"<em>No answer</em>"}</div><button class="v ${r?"ok":"bad"}" data-flip="${i}">${r?"✓ Right":"✗ Wrong"}</button></div>`}).join("")}
+    <p class="muted">Typo marked wrong? Tap the verdict to flip it.</p>
+    <button class="go" id="next">Next <span id="nx"></span></button>`},
   done:()=>{
-    const [a,b]=S.seats,sa=score(a),sb=score(b);
-    let w=sa!==sb?(sa>sb?a:b):null;
-    if(w==null&&S.q>=MAIN&&right(a,TIE)!==right(b,TIE))w=right(a,TIE)?a:b;
-    const L=w==null?null:(w===a?b:a);
+    const sa=score(0),sb=score(1);
+    let w=sa!==sb?(sa>sb?0:1):null;
+    if(w==null&&st.q>=MAIN&&right(0,TIE)!==right(1,TIE))w=right(0,TIE)?0:1;
+    const btns=`<div class="row"><button class="go" id="start">Rematch</button></div>`;
     return w==null
-      ?`<p class="big">Total tie, ${sa}–${sb}!</p><p>Even the tiebreaker couldn't split you. Go halves on the date. 🤝</p>`+endBtns()
-      :`<p class="step">The winner</p><p class="big">🏆 ${esc(nameOf(w))}</p><p class="ans">${Math.max(sa,sb)} – ${Math.min(sa,sb)}${sa===sb?" (won on the tiebreaker)":""}</p><p><b>${esc(nameOf(L))}</b> plans and pays for the next date. No appeals.</p>`+endBtns();
+      ?`<p class="big">Total tie, ${sa}–${sb}!</p><p>Even the tiebreaker couldn't split you. Go halves on the date. 🤝</p>`+btns
+      :`<p class="step">The winner</p><p class="big">🏆 ${esc(nameOf(w))}</p><p class="ans">${Math.max(sa,sb)} – ${Math.min(sa,sb)}${sa===sb?" (won on the tiebreaker)":""}</p><p><b>${esc(nameOf(1-w))}</b> plans and pays for the next date. No appeals.</p>`+btns;
   }
 };
-const endBtns=()=>seated()?`<div class="row"><button class="go" id="rematch">Rematch</button><button class="alt" id="newlobby">New players</button></div>`:"";
 
 // One timer drives the countdown, the "move on" button and auto-next.
 function tick(){
-  if(!S||S.phase!=="play")return;
-  const id=k(S.q),now=Date.now();
+  if(!st||st.phase!=="play")return;
+  const id=k(st.q),now=Date.now();
   if(screen==="ask"&&$("tbar")){
     const left=Math.max(0,SECS-(now-T.start[id])/1000);
     $("tbar").style.width=(left/SECS*100)+"%";$("secs").textContent=Math.ceil(left);
@@ -234,33 +268,35 @@ function tick(){
   if(screen==="reveal"){
     T.rev[id]??=now;const left=Math.max(0,NEXT_IN-(now-T.rev[id])/1000);
     if($("nx"))$("nx").textContent=`(${Math.ceil(left)})`;
-    if(left<=0&&seated())advance();
+    if(left<=0&&isHost&&!T.adv[id]){T.adv[id]=1;act({t:"next",step:st.q})} // host moves both phones on
   }
 }
 setInterval(tick,200);
 
-// Clicks and Enter key, bound once.
+function submit(){if(st&&!got(me,st.q))act({t:"answer",step:st.q,g:($("g")?.value||"").trim()})}
+const nameIn=()=>{const n=($("nm")?.value||"").trim().slice(0,24)||(isHost?"Host":"Guest");store.set("emoji-name",n);return n};
+
 $("app").addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
-  if(b.dataset.flip)return flip(b.dataset.flip,S.q);
-  ({create:createGame,join,start,send:submit,next:()=>{T.adv[k(S.q)]=0;advance()},skip:skipOpp,rematch,newlobby:lobby}[b.id]||(()=>{}))();
+  if(b.dataset.flip)return act({t:"flip",step:st.q,who:+b.dataset.flip});
+  const A={
+    create:()=>host(nameIn()),
+    joinbtn:()=>{const c=($("cd").value||"").trim();if(c.length===4)join(c,nameIn());else net("Room codes are 4 letters.")},
+    joinlink:()=>join(url.get("join"),nameIn()),
+    start:()=>act({t:"start"}),
+    send:submit,
+    next:()=>act({t:"next",step:st.q}),
+    skip:()=>act({t:"skip",step:st.q}),
+    copy:()=>navigator.clipboard?.writeText(link()).then(()=>{b.textContent="Copied ✓"},()=>{b.textContent="Copy failed: select the link above"})
+  };
+  (A[b.id]||(()=>{}))();
 });
-$("app").addEventListener("keydown",e=>{if(e.key!=="Enter")return;if(e.target.id==="g")submit();if(e.target.id==="nm")join()});
+$("app").addEventListener("keydown",e=>{if(e.key!=="Enter")return;if(e.target.id==="g")submit()});
 
-// ---------- Connect ----------
-(async()=>{
-  const to=setTimeout(()=>{if(!loadedS)$("app").innerHTML=`<p class="big">Can't reach the game yet</p><p class="muted">Check your connection. It'll pick up by itself once it can.</p>`},10000);
-  db=await window.claude?.use?.("db")??null;
-  const user=await window.claude?.use?.("user")??null;
-  me=user?await user.id():null;
-  if(!db||!me){db=null;clearTimeout(to);render();return}
-  db.doc("game/state").onSnapshot(s=>{
-    S=s.exists?s.data():null;
-    if(!s.metadata.fromCache){loadedS=true;clearTimeout(to)}
-    if(S||loadedS)render();
-  },e=>{clearTimeout(to);showErr(e)});
-  db.collection("players").onSnapshot(qs=>{P={};qs.docs.forEach(d=>P[d.id]=d.data());if(loadedS||S)render()},showErr);
-})();
+// ---------- Start ----------
+if(typeof Peer==="undefined"){$("app").innerHTML=`<p class="big">Couldn't load the game</p><p class="muted">Check your internet connection and reload.</p>`}
+else if(url.get("host")){const s=store.get("emoji-host");if(s&&s.code===url.get("host"))host(s.st.names[0],s.code);else{history.replaceState(null,"",location.pathname);render()}}
+else render();
 }
 </script>
 </body>
