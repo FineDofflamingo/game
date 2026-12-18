@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Emoji showdown</title>
+<meta name="claude:search" content="A live two-player emoji riddle duel played on two phones. Each round shows one emoji clue for a movie or a book, both players type a guess within 15 seconds, then the answer and both guesses are revealed with right or wrong marks and a running score. Bright pink game-show style, like a quiz duel or guess-the-movie-from-emojis game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd3df,#1f0a18);--ink:light-dark(#2b0b1f,#ffe4ee);--card:light-dark(#fff,#341328);--hot:#ff2e63;--soft:light-dark(#ffb3c7,#5a2045);--ok:light-dark(#1f9d55,#4ade80);--bad:light-dark(#d62839,#ff6b7a);--sun:#ffc93c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+main{max-width:560px;margin:0 auto;padding:0 16px 40px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:14px;min-height:48px;padding:0 20px;font-weight:700}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+.sb{background:var(--hot);color:#fff;border-radius:0 0 24px 24px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;text-align:center;margin-bottom:18px}
+.sb .nm{font:600 17px Fredoka,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb b{display:block;font:600 40px/1 Fredoka,sans-serif}
+.sb .mid{font:600 15px Fredoka,sans-serif;opacity:.85}
+.sb.title{display:block;font:600 clamp(28px,7vw,40px)/1.1 Fredoka,sans-serif;padding:20px 16px}
+.card{background:var(--card);border-radius:26px;padding:24px 20px;text-align:center;box-shadow:0 12px 0 #0002}
+.card.pop{animation:pop .35s ease}
+@keyframes pop{from{transform:scale(.94);opacity:0}to{transform:none;opacity:1}}
+.step{font-weight:700;opacity:.65;font-size:14px}
+.emo{font-size:clamp(44px,13vw,64px);line-height:1.2;margin:10px 0 14px;letter-spacing:4px}
+.tl{height:12px;border-radius:99px;background:var(--soft);overflow:hidden;margin:0 0 6px}
+.tl i{display:block;height:100%;background:var(--hot);width:100%;transition:width .2s linear}
+.tl.low i{background:var(--bad)}
+.secs{font:600 22px Fredoka,sans-serif;margin-bottom:12px}
+input.g,input.nm{width:100%;font-size:18px;min-height:52px;border-radius:14px;border:2px solid var(--soft);background:transparent;padding:0 14px;text-align:center}
+.go{background:var(--hot);color:#fff;width:100%;margin-top:10px;font-size:18px}
+.alt{background:var(--soft);margin-top:10px}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.ans{font:600 24px/1.2 Fredoka,sans-serif;margin:4px 0 14px}
+.ans small{display:block;font:14px Nunito,sans-serif;opacity:.65}
+.pg{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;text-align:start;border-radius:14px;padding:10px 12px;margin-top:8px;border:2px solid var(--soft)}
+.pg.ok{border-color:var(--ok)}.pg.bad{border-color:var(--bad)}
+.pg span{display:block;font-size:13px;opacity:.7}
+.pg q{quotes:none;font-weight:700;overflow-wrap:anywhere}
+.v{min-height:40px;padding:0 12px;font-size:14px;background:none}
+.v.ok{color:var(--ok)}.v.bad{color:var(--bad)}
+.muted{opacity:.7;font-size:14px;margin:10px 0 0}
+.big{font:600 clamp(26px,7vw,36px)/1.15 Fredoka,sans-serif;margin:6px 0}
+.lob{list-style:none;padding:0;margin:14px 0;display:grid;gap:8px}
+.lob li{background:var(--soft);border-radius:12px;padding:10px;font-weight:700}
+.dots::after{content:"";animation:d 1.2s steps(4) infinite}
+@keyframes d{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+@media (prefers-reduced-motion:reduce){.card.pop,.dots::after{animation:none}.tl i{transition:none}}
+</style>
+</head>
+<body>
+<div class="sb title" id="sb">Emoji showdown</div>
+<main>
+<div class="card" id="app"><p class="dots">Connecting to the game</p></div>
+<p class="muted" id="err" role="alert"></p>
+</main>
+
+<script>
+{
+// ---------- Riddles ----------
+// Answers are base64-encoded so nobody sees them by accident. "|" separates accepted answers.
+const Q=[
+ {e:"🦁👑🐗🐒",a:"VGhlIExpb24gS2luZw=="},
+ {e:"🧙‍♂️💍🌋🦶",a:"VGhlIExvcmQgb2YgdGhlIFJpbmdzfExvcmQgb2YgdGhlIFJpbmdzfExPVFJ8RmVsbG93c2hpcCBvZiB0aGUgUmluZ3xSZXR1cm4gb2YgdGhlIEtpbmc="},
+ {e:"👻🚫📞",a:"R2hvc3RidXN0ZXJz"},
+ {e:"🦈🏖️🚤",a:"SmF3cw=="},
+ {e:"🧊👸⛄❄️",a:"RnJvemVu"},
+ {e:"🏠🎈👴🐕",a:"VXA="},
+ {e:"🐀👨‍🍳🇫🇷",a:"UmF0YXRvdWlsbGU="},
+ {e:"🦖🏝️🧬",a:"SnVyYXNzaWMgUGFya3xKdXJhc3NpYyBXb3JsZA=="},
+ {e:"🤖❤️🌱🗑️",a:"V0FMTC1FfFdhbGx5fFdhbGwgZQ=="},
+ {e:"🃏🦇🌃",a:"VGhlIERhcmsgS25pZ2h0fEJhdG1hbnxKb2tlcg=="},
+ {e:"🧠😀😢😡😱🤢",a:"SW5zaWRlIE91dA=="},
+ {e:"🚀👨‍🚀🥔🔴",a:"VGhlIE1hcnRpYW4="},
+ {e:"👦⚡🧙‍♂️🦉",a:"SGFycnkgUG90dGVy"},
+ {e:"🐋⚓👨‍✈️",a:"TW9ieSBEaWNr"},
+ {e:"👧🐇🕳️☕",a:"QWxpY2UgaW4gV29uZGVybGFuZHxBbGljZQ=="},
+ {e:"🏹🔥👧🍞",a:"VGhlIEh1bmdlciBHYW1lc3xIdW5nZXIgR2FtZXM="},
+ {e:"🌹👑🦊✈️",a:"VGhlIExpdHRsZSBQcmluY2V8TGl0dGxlIFByaW5jZXxMZSBQZXRpdCBQcmluY2U="},
+ {e:"👴🎣🐟🌊",a:"VGhlIE9sZCBNYW4gYW5kIHRoZSBTZWF8T2xkIE1hbiBhbmQgdGhlIFNlYQ=="},
+ {e:"🧛‍♂️🏰🩸",a:"RHJhY3VsYQ=="},
+ {e:"👀📺🚨🐀",a:"MTk4NHxOaW5ldGVlbiBFaWdodHktRm91cg=="},
+ {e:"🍫🏭🎫👦",a:"Q2hhcmxpZSBhbmQgdGhlIENob2NvbGF0ZSBGYWN0b3J5fENoYXJsaWV8V2lsbHkgV29ua2F8V29ua2E="} // tiebreaker
+];
+const MAIN=20,TIE=20,SECS=15,NEXT_IN=6,SKIP_AFTER=25;
+
+const dec=s=>decodeURIComponent(escape(atob(s)));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// Lowercase, strip accents/punctuation and little words, so "the lion king!" = "Lion King".
+const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/&/g," and ").replace(/[^a-z0-9 ]/g," ").replace(/\b(the|a|an|le)\b/g," ").replace(/\s+/g," ").trim();
+const isRight=(guess,q)=>{const g=norm(guess);if(!g)return false;return dec(q.a).split("|").some(x=>{const k=norm(x);return g===k||(k.length>=4&&g.includes(k))})};
+const $=id=>document.getElementById(id);
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const shuffle=()=>{const a=[...Array(MAIN).keys()];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+
+// ---------- Shared state ----------
+// game/state: {round, phase:"lobby"|"play"|"done", seats:[id,id], order:[...], q, flip:{}, skip:{}}
+// players/<id>: {name, lobby, joined, ans:{"<round>_<step>":{g}}}  (each player writes only their own)
+let db=null,me=null,S=null,P={},loadedS=false,screen="",shown="";
+const T={start:{},wait:{},rev:{},adv:{},auto:{}}; // local timers per question
+let busy=false;
+
+const k=step=>S.round+"_"+step;
+const qOf=step=>Q[step>=MAIN?TIE:S.order[step]];
+const myGuess=(uid,step)=>P[uid]?.ans?.[k(step)];
+const done=(uid,step)=>!!myGuess(uid,step)||!!S.skip?.[k(step)];
+const both=step=>S.seats.every(u=>done(u,step));
+const guess=(uid,step)=>myGuess(uid,step)?.g||"";
+const right=(uid,step)=>{const f=S.flip?.[k(step)+"_"+uid];return typeof f==="boolean"?f:isRight(guess(uid,step),qOf(step))};
+const revealedTo=()=>S.phase==="done"?TIE:(both(S.q)?S.q:S.q-1);
+const score=uid=>{let t=0;const r=revealedTo();for(let s=0;s<MAIN&&s<=r;s++)if(right(uid,s))t++;return t};
+const nameOf=uid=>P[uid]?.name||"Player";
+const seated=()=>!!S?.seats?.includes(me);
+const lobbyList=()=>Object.entries(P).filter(([,p])=>p.lobby===S.round).sort((a,b)=>a[1].joined-b[1].joined).map(([id])=>id);
+
+function showErr(e){
+  const c=e?.code;
+  $("err").textContent=c==="invalid_argument"?"You can watch but not play. The owner needs to share this page with you as an Editor.":"Something went wrong saving that. Try again.";
+}
+const write=(path,fn,data)=>db.doc(path)[fn](data).then(()=>$("err").textContent="").catch(e=>{showErr(e);throw e});
+
+// ---------- Actions ----------
+const createGame=()=>write("game/state","set",{round:newId(),phase:"lobby"});
+function join(){
+  const name=$("nm").value.trim().slice(0,24)||"Player";
+  try{localStorage.setItem("emoji-name",name)}catch{}
+  write("players/"+me,"set",{name,lobby:S.round,joined:Date.now(),ans:{}});
+}
+function start(){const L=lobbyList();write("game/state","set",{round:S.round,phase:"play",seats:L.slice(0,2),order:shuffle(),q:0,flip:{},skip:{}})}
+const rematch=()=>write("game/state","set",{round:newId(),phase:"play",seats:S.seats,order:shuffle(),q:0,flip:{},skip:{}});
+const lobby=()=>write("game/state","set",{round:newId(),phase:"lobby"});
+function submit(){
+  if(busy||!seated()||done(me,S.q))return;busy=true;
+  const g=($("g")?.value||"").trim().slice(0,80);
+  write("players/"+me,"update",{ans:{[k(S.q)]:{g}}}).catch(()=>{}).finally(()=>busy=false);
+}
+// Move to the next question. Both phones may call this; they write the same value, so it's safe.
+function advance(){
+  const step=S.q,id=k(step);if(T.adv[id]||S.phase!=="play")return;T.adv[id]=1;
+  const [a,b]=S.seats;let upd;
+  if(step<MAIN-1)upd={q:step+1};
+  else if(step===MAIN-1&&score(a)===score(b))upd={q:TIE};
+  else upd={phase:"done"};
+  write("game/state","update",upd).catch(()=>{T.adv[id]=0});
+}
+const flip=(uid,step)=>write("game/state","update",{flip:{[k(step)+"_"+uid]:!right(uid,step)}});
+const skipOpp=()=>write("game/state","update",{skip:{[k(S.q)]:true}});
+
+// ---------- Drawing ----------
+function scoreboard(){
+  const sb=$("sb");
+  if(!S||S.phase==="lobby"||!S.seats){sb.className="sb title";sb.textContent="Emoji showdown";return}
+  const [a,b]=S.seats,label=S.phase==="done"?"Final":S.q>=MAIN?"Tiebreak":`${S.q+1} / ${MAIN}`;
+  sb.className="sb";
+  sb.innerHTML=`<div><div class="nm">${esc(nameOf(a))}</div><b>${score(a)}</b></div><div class="mid">${label}</div><div><div class="nm">${esc(nameOf(b))}</div><b>${score(b)}</b></div>`;
+}
+
+function which(){
+  if(!db)return "nodb";
+  if(!S)return loadedS?"create":"load";
+  if(S.phase==="lobby")return "lobby";
+  if(S.phase==="done")return "done";
+  if(both(S.q))return "reveal";
+  return seated()&&!done(me,S.q)?"ask":"wait";
+}
+
+function render(){
+  scoreboard();
+  screen=which();
+  // Rebuild the card only when the screen really changes, so typing isn't interrupted.
+  const sig=screen+"|"+(S?.round||"")+"|"+(S?.q??"")+(screen==="lobby"?"|"+lobbyList().map(nameOf).join(",")+"|"+lobbyList().includes(me):"")+(screen==="reveal"||screen==="done"?"|"+JSON.stringify(S.flip||{}):"");
+  if(sig===shown)return;
+  const nm=$("nm"),keep=nm&&{v:nm.value,f:document.activeElement===nm};
+  shown=sig;const app=$("app");app.classList.remove("pop");void app.offsetWidth;app.classList.add("pop");
+  app.innerHTML=VIEWS[screen]();
+  if(keep&&$("nm")){$("nm").value=keep.v;if(keep.f)$("nm").focus()}
+  if(screen==="ask"){T.start[k(S.q)]??=Date.now();$("g").focus({preventScroll:true})}
+  tick();
+}
+
+const VIEWS={
+  nodb:()=>`<p class="big">Sign in to play</p><p class="muted">This game needs a signed-in claude.ai account so both phones can see the same board.</p>`,
+  load:()=>`<p class="dots">Connecting to the game</p>`,
+  create:()=>`<p class="big">Emoji showdown</p><p>One emoji riddle at a time. 15 seconds to guess the movie or book. Loser plans and pays for the next date.</p><button class="go" id="create">Set up a game</button>`,
+  lobby:()=>{
+    const L=lobbyList(),inL=L.includes(me);
+    let saved="";try{saved=localStorage.getItem("emoji-name")||""}catch{}
+    return `<p class="big">Who's playing?</p>
+      <ul class="lob">${L.length?L.map(u=>`<li>${esc(nameOf(u))}${u===me?" (you)":""}</li>`).join(""):"<li>Nobody yet</li>"}</ul>
+      ${inL?"":`<input class="nm" id="nm" maxlength="24" placeholder="Your name" value="${esc(saved)}" aria-label="Your name"><button class="go" id="join">Join</button>`}
+      ${L.length>=2&&L.slice(0,2).includes(me)?`<button class="go" id="start">Start the showdown</button>`:`<p class="muted">${L.length<2?"Waiting for a second player. Send them this page.":"Two players are in."}</p>`}`;
+  },
+  ask:()=>{const s=S.q;return `<div class="step">${s>=MAIN?"Tiebreaker: winner takes all":`Riddle ${s+1} of ${MAIN}`}</div>
+      <div class="emo">${qOf(s).e}</div>
+      <div class="tl" id="tl"><i id="tbar"></i></div><div class="secs" id="secs">${SECS}</div>
+      <input class="g" id="g" maxlength="80" autocomplete="off" autocapitalize="words" placeholder="Movie or book?" aria-label="Your guess" enterkeyhint="send">
+      <button class="go" id="send">Lock it in</button>`},
+  wait:()=>{const s=S.q,opp=S.seats.find(u=>u!==me);return `<div class="step">${s>=MAIN?"Tiebreaker":`Riddle ${s+1} of ${MAIN}`}</div>
+      <div class="emo">${qOf(s).e}</div>
+      ${seated()?`<p class="big">Locked in ✓</p><p class="dots">Waiting for ${esc(nameOf(opp))}</p><button class="alt" id="skip" hidden>${esc(nameOf(opp))} isn't answering, move on</button>`:`<p class="dots">Players are guessing</p>`}`},
+  reveal:()=>{const s=S.q;return `<div class="step">${s>=MAIN?"Tiebreaker":`Riddle ${s+1} of ${MAIN}`}</div>
+      <div class="emo">${qOf(s).e}</div>
+      <div class="ans"><small>The answer</small>${esc(dec(qOf(s).a).split("|")[0])}</div>
+      ${S.seats.map(u=>{const r=right(u,s),g=guess(u,s);return `<div class="pg ${r?"ok":"bad"}"><div><span>${esc(nameOf(u))}</span>${g?`<q>${esc(g)}</q>`:"<em>No answer</em>"}</div>${seated()?`<button class="v ${r?"ok":"bad"}" data-flip="${esc(u)}" title="Tap to flip if it was judged unfairly">${r?"✓ Right":"✗ Wrong"}</button>`:`<span class="v ${r?"ok":"bad"}">${r?"✓":"✗"}</span>`}</div>`}).join("")}
+      <p class="muted">Typo marked wrong? Tap the verdict to flip it.</p>
+      ${seated()?`<button class="go" id="next">Next <span id="nx"></span></button>`:""}`},
+  done:()=>{
+    const [a,b]=S.seats,sa=score(a),sb=score(b);
+    let w=sa!==sb?(sa>sb?a:b):null;
+    if(w==null&&S.q>=MAIN&&right(a,TIE)!==right(b,TIE))w=right(a,TIE)?a:b;
+    const L=w==null?null:(w===a?b:a);
+    return w==null
+      ?`<p class="big">Total tie, ${sa}–${sb}!</p><p>Even the tiebreaker couldn't split you. Go halves on the date. 🤝</p>`+endBtns()
+      :`<p class="step">The winner</p><p class="big">🏆 ${esc(nameOf(w))}</p><p class="ans">${Math.max(sa,sb)} – ${Math.min(sa,sb)}${sa===sb?" (won on the tiebreaker)":""}</p><p><b>${esc(nameOf(L))}</b> plans and pays for the next date. No appeals.</p>`+endBtns();
+  }
+};
+const endBtns=()=>seated()?`<div class="row"><button class="go" id="rematch">Rematch</button><button class="alt" id="newlobby">New players</button></div>`:"";
+
+// One timer drives the countdown, the "move on" button and auto-next.
+function tick(){
+  if(!S||S.phase!=="play")return;
+  const id=k(S.q),now=Date.now();
+  if(screen==="ask"&&$("tbar")){
+    const left=Math.max(0,SECS-(now-T.start[id])/1000);
+    $("tbar").style.width=(left/SECS*100)+"%";$("secs").textContent=Math.ceil(left);
+    $("tl").classList.toggle("low",left<=5);
+    if(left<=0&&!T.auto[id]){T.auto[id]=1;submit()} // time's up: send whatever is typed
+  }
+  if(screen==="wait"&&$("skip")){T.wait[id]??=now;$("skip").hidden=(now-T.wait[id])/1000<SKIP_AFTER}
+  if(screen==="reveal"){
+    T.rev[id]??=now;const left=Math.max(0,NEXT_IN-(now-T.rev[id])/1000);
+    if($("nx"))$("nx").textContent=`(${Math.ceil(left)})`;
+    if(left<=0&&seated())advance();
+  }
+}
+setInterval(tick,200);
+
+// Clicks and Enter key, bound once.
+$("app").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.flip)return flip(b.dataset.flip,S.q);
+  ({create:createGame,join,start,send:submit,next:()=>{T.adv[k(S.q)]=0;advance()},skip:skipOpp,rematch,newlobby:lobby}[b.id]||(()=>{}))();
+});
+$("app").addEventListener("keydown",e=>{if(e.key!=="Enter")return;if(e.target.id==="g")submit();if(e.target.id==="nm")join()});
+
+// ---------- Connect ----------
+(async()=>{
+  const to=setTimeout(()=>{if(!loadedS)$("app").innerHTML=`<p class="big">Can't reach the game yet</p><p class="muted">Check your connection. It'll pick up by itself once it can.</p>`},10000);
+  db=await window.claude?.use?.("db")??null;
+  const user=await window.claude?.use?.("user")??null;
+  me=user?await user.id():null;
+  if(!db||!me){db=null;clearTimeout(to);render();return}
+  db.doc("game/state").onSnapshot(s=>{
+    S=s.exists?s.data():null;
+    if(!s.metadata.fromCache){loadedS=true;clearTimeout(to)}
+    if(S||loadedS)render();
+  },e=>{clearTimeout(to);showErr(e)});
+  db.collection("players").onSnapshot(qs=>{P={};qs.docs.forEach(d=>P[d.id]=d.data());if(loadedS||S)render()},showErr);
+})();
+}
+</script>
+</body>
+</html>
